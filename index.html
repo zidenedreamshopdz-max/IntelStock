@@ -1,4 +1,4 @@
-<IntelStock(KEY,JSON.stringify(db));return true}catch(e){alert('تعذر الحفظ؛ جرّب صورة أصغر.');return false}}
+<<!DOCTYPE html>IntelStock(KEY,JSON.stringify(db));return true}catch(e){alert('تعذر الحفظ؛ جرّب صورة أصغر.');return false}}
 function page(id){document.querySelectorAll('.page').forEach(x=>x.classList.toggle('on',x.id===id));document.querySelectorAll('nav button').forEach(x=>x.classList.toggle('on',x.dataset.p===id));refresh()}document.querySelectorAll('nav button').forEach(x=>x.onclick=()=>page(x.dataset.p));
 function imgData(f){return new Promise((ok,no)=>{if(!f)return ok('');let r=new FileReader();r.onload=()=>{let im=new Image();im.onload=()=>{let c=document.createElement('canvas'),k=Math.min(1,600/Math.max(im.width,im.height));c.width=im.width*k;c.height=im.height*k;c.getContext('2d').drawImage(im,0,0,c.width,c.height);ok(c.toDataURL('image/jpeg',.6))};im.onerror=no;im.src=r.result};r.onerror=no;r.readAsDataURL(f)})}
 function reset(){['pid','pname','barcode','retail','wholesale'].forEach(x=>$(x).value='');$('units').value=1;$('stock').value=0;$('photo').value='';$('formTitle').textContent='إضافة منتج'}
