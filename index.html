@@ -1,4 +1,4 @@
- <!doctype html>
+<!doctype html>
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
@@ -27,15 +27,26 @@ td,th{text-align:right;padding:9px;border-bottom:1px solid var(--line)}th{backgr
 .status{padding:10px;border-radius:8px;background:#f1f5f9;margin-top:8px;font-size:13px}
 .status.ok{background:#e8f7ef;color:#12633f}.status.err{background:#fff0ef;color:#a52b22}
 @media(max-width:600px){main{padding:9px}nav button{font-size:12px;padding:8px}}
+[hidden]{display:none!important}.loginBox{max-width:520px;margin:28px auto}.loginBox h2{margin-top:0}.loginBox button{width:100%}
 </style>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 </head>
 <body>
 <header>Intel<span>Stock</span><div style="font-size:12px;font-weight:normal">إدارة المبيعات والمخزون</div></header>
 <main>
+<section id="loginPanel" class="panel loginBox">
+  <h2>تسجيل الدخول إلى IntelStock</h2>
+  <p class="muted">استعمل البريد الإلكتروني وكلمة المرور المسجلين في Supabase.</p>
+  <label for="loginEmail">البريد الإلكتروني</label><input id="loginEmail" type="email" autocomplete="username" placeholder="name@example.com">
+  <label for="loginPassword">كلمة المرور</label><input id="loginPassword" type="password" autocomplete="current-password" placeholder="كلمة المرور">
+  <p><button class="primary" id="loginButton">دخول</button></p>
+  <div id="loginStatus" class="status">أدخل بيانات حساب المدير للمتابعة.</div>
+</section>
+<div id="appShell" hidden>
+<div class="panel"><b id="signedInLabel">تم تسجيل الدخول</b> <button id="logoutButton" class="del">تسجيل الخروج</button></div>
 <section class="panel">
   <b>اتصال قاعدة البيانات</b>
-  <div class="muted">هذه خطوة اختبار الاتصال فقط. بيانات البيع الحالية تبقى محفوظة محلياً إلى أن نكمل تسجيل الدخول والمزامنة.</div>
+  <div class="muted">تم تسجيل الدخول. يمكنك اختبار قراءة ملف الصلاحيات. بيانات البيع الحالية ما زالت محلية في هذه المرحلة.</div>
   <p><button class="primary" id="testConnection">اختبار الاتصال بـ Supabase</button></p>
   <div id="connectionStatus" class="status">لم يتم اختبار الاتصال بعد.</div>
 </section>
@@ -60,26 +71,54 @@ td,th{text-align:right;padding:9px;border-bottom:1px solid var(--line)}th{backgr
 <div style="align-self:end"><button class="primary" id="addCustomer">إضافة الزبون</button></div></div><div id="customerList"></div></section>
 <section id="invoices" class="page"><h2>الفواتير</h2><div id="invoiceList"></div></section>
 <section id="dashboard" class="page"><h2>لوحة التحكم</h2><div id="stats" class="stats"></div><div class="panel"><h3>المخزون المنخفض (5 قطع أو أقل)</h3><div id="low"></div></div></section>
+</div>
 </main>
 <script>
 'use strict';
 const SUPABASE_URL='https://rdcymfpilurbaviciclh.supabase.co';
 const SUPABASE_PUBLISHABLE_KEY='sb_publishable_UfkCbkX6wYAOnDIVIwzqBA_8-JYQ4iN';
 const supabaseClient=window.supabase.createClient(SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY);
-document.getElementById('testConnection').onclick=async()=>{
-  const box=document.getElementById('connectionStatus');box.className='status';box.textContent='جارٍ اختبار الاتصال...';
-  try{
-    const {error}=await supabaseClient.from('profiles').select('id').limit(1);
-    if(error) throw error;
-    box.className='status ok';
-    box.textContent='نجح الاتصال بخادم Supabase. هذا لا يعني أن تسجيل الدخول والمزامنة قد اكتملَا بعد.';
-  }catch(e){
-    box.className='status err';
-    box.textContent='تعذر إكمال الاختبار: '+(e.message||'خطأ غير معروف')+'. تحقق من الاتصال بالإنترنت وإعدادات المشروع.';
-  }
-};
 const KEY='intelstock_v1', $=id=>document.getElementById(id), fmt=n=>(Number(n)||0).toLocaleString('fr-DZ')+' دج',
 esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+async function showSignedIn(user){
+  const {data:profile,error}=await supabaseClient.from('profiles').select('id,full_name,role,active').eq('id',user.id).maybeSingle();
+  if(error) throw error;
+  if(!profile) throw new Error('لا يوجد ملف صلاحيات لهذا الحساب في profiles.');
+  if(profile.active!==true) throw new Error('هذا الحساب غير نشط. راجع المدير.');
+  $('signedInLabel').textContent='مرحباً '+(profile.full_name||user.email)+' — الدور: '+profile.role;
+  $('loginPanel').hidden=true;$('appShell').hidden=false;
+  $('loginStatus').textContent='تم تسجيل الدخول بنجاح.';
+  refresh();
+}
+$('loginButton').onclick=async()=>{
+  const email=$('loginEmail').value.trim(),password=$('loginPassword').value;
+  const box=$('loginStatus');
+  if(!email||!password){box.className='status err';box.textContent='أدخل البريد الإلكتروني وكلمة المرور.';return;}
+  $('loginButton').disabled=true;box.className='status';box.textContent='جارٍ تسجيل الدخول...';
+  try{
+    const {data,error}=await supabaseClient.auth.signInWithPassword({email,password});
+    if(error) throw error;
+    await showSignedIn(data.user);
+  }catch(e){
+    await supabaseClient.auth.signOut();box.className='status err';
+    box.textContent='تعذر تسجيل الدخول: '+(e.message||'تحقق من البريد وكلمة المرور وملف profiles.');
+  }finally{$('loginButton').disabled=false;}
+};
+$('logoutButton').onclick=async()=>{await supabaseClient.auth.signOut();$('appShell').hidden=true;$('loginPanel').hidden=false;$('loginPassword').value='';$('loginStatus').className='status';$('loginStatus').textContent='تم تسجيل الخروج.';};
+$('testConnection').onclick=async()=>{
+  const box=$('connectionStatus');box.className='status';box.textContent='جارٍ اختبار الاتصال...';
+  try{
+    const {data:{user}}=await supabaseClient.auth.getUser();if(!user)throw new Error('انتهت جلسة الدخول. سجل الدخول مجدداً.');
+    const {data,error}=await supabaseClient.from('profiles').select('id,role,active').eq('id',user.id).single();
+    if(error)throw error;
+    box.className='status ok';box.textContent='نجح الاتصال وتأكدت قراءة ملف الصلاحيات. الدور: '+data.role;
+  }catch(e){box.className='status err';box.textContent='تعذر إكمال الاختبار: '+(e.message||'خطأ غير معروف');}
+};
+supabaseClient.auth.getSession().then(async({data,error})=>{
+  if(error||!data.session)return;
+  try{await showSignedIn(data.session.user);}catch(e){await supabaseClient.auth.signOut();$('loginStatus').className='status err';$('loginStatus').textContent='تعذر استعادة الجلسة: '+e.message;}
+});
+
 let db;try{db=JSON.parse(localStorage.getItem(KEY))||{products:[],customers:[],sales:[]}}catch(e){db={products:[],customers:[],sales:[]}}
 db.products||=[];db.customers||=[];db.sales||=[];let cart=[];
 function save(){try{localStorage.setItem(KEY,JSON.stringify(db));return true}catch(e){alert('تعذر الحفظ؛ جرّب صورة أصغر.');return false}}
