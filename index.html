@@ -26,27 +26,52 @@ td,th{text-align:right;padding:9px;border-bottom:1px solid var(--line)}th{backgr
 .total{font-size:22px;color:var(--g);font-weight:bold;margin:14px 0}.empty{text-align:center;color:#718096;padding:22px}
 .status{padding:10px;border-radius:8px;background:#f1f5f9;margin-top:8px;font-size:13px}
 .status.ok{background:#e8f7ef;color:#12633f}.status.err{background:#fff0ef;color:#a52b22}
+.auth-wrap{max-width:460px;margin:28px auto;padding:0 12px}.auth-card{background:white;border:1px solid var(--line);border-radius:14px;padding:20px;box-shadow:0 5px 20px #173b6512}
+.auth-card h2{margin-top:0;color:var(--n)}.auth-card button{margin-top:10px}.linkbtn{background:transparent;color:var(--b);padding:8px 0;text-decoration:underline}
+#appShell{display:none}
 @media(max-width:600px){main{padding:9px}nav button{font-size:12px;padding:8px}}
-[hidden]{display:none!important}.loginBox{max-width:520px;margin:28px auto}.loginBox h2{margin-top:0}.loginBox button{width:100%}
 </style>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 </head>
 <body>
 <header>Intel<span>Stock</span><div style="font-size:12px;font-weight:normal">إدارة المبيعات والمخزون</div></header>
-<main>
-<section id="loginPanel" class="panel loginBox">
-  <h2>تسجيل الدخول إلى IntelStock</h2>
-  <p class="muted">استعمل البريد الإلكتروني وكلمة المرور المسجلين في Supabase.</p>
-  <label for="loginEmail">البريد الإلكتروني</label><input id="loginEmail" type="email" autocomplete="username" placeholder="name@example.com">
-  <label for="loginPassword">كلمة المرور</label><input id="loginPassword" type="password" autocomplete="current-password" placeholder="كلمة المرور">
-  <p><button class="primary" id="loginButton">دخول</button></p>
-  <div id="loginStatus" class="status">أدخل بيانات حساب المدير للمتابعة.</div>
+
+<section id="authPanel" class="auth-wrap">
+  <div class="auth-card">
+    <div id="loginView">
+      <h2>تسجيل الدخول</h2>
+      <p class="muted">أدخل البريد الإلكتروني وكلمة المرور الخاصة بحسابك.</p>
+      <label for="authEmail">البريد الإلكتروني</label><input id="authEmail" type="email" autocomplete="username" placeholder="name@example.com">
+      <label for="authPassword">كلمة المرور</label><input id="authPassword" type="password" autocomplete="current-password" placeholder="كلمة المرور">
+      <button class="primary" id="loginButton" style="width:100%">دخول</button>
+      <button class="linkbtn" id="showForgot" type="button">نسيت كلمة المرور؟</button>
+    </div>
+    <div id="forgotView" hidden>
+      <h2>استرجاع كلمة المرور</h2>
+      <p class="muted">أدخل بريد حسابك، وسنرسل رابطًا لتعيين كلمة مرور جديدة.</p>
+      <label for="forgotEmail">البريد الإلكتروني</label><input id="forgotEmail" type="email" autocomplete="email" placeholder="name@example.com">
+      <button class="primary" id="sendReset" style="width:100%">إرسال رابط الاسترجاع</button>
+      <button class="linkbtn" id="backLogin1" type="button">العودة إلى تسجيل الدخول</button>
+    </div>
+    <div id="recoveryView" hidden>
+      <h2>تعيين كلمة مرور جديدة</h2>
+      <p class="muted">اكتب كلمة مرور جديدة لحسابك. استخدم 8 أحرف على الأقل.</p>
+      <label for="newPassword">كلمة المرور الجديدة</label><input id="newPassword" type="password" autocomplete="new-password">
+      <label for="confirmPassword">تأكيد كلمة المرور</label><input id="confirmPassword" type="password" autocomplete="new-password">
+      <button class="primary" id="saveNewPassword" style="width:100%">حفظ كلمة المرور الجديدة</button>
+    </div>
+    <div id="authStatus" class="status" aria-live="polite">جارٍ التحقق من الجلسة...</div>
+  </div>
 </section>
-<div id="appShell" hidden>
-<div class="panel"><b id="signedInLabel">تم تسجيل الدخول</b> <button id="logoutButton" class="del">تسجيل الخروج</button></div>
+
+<div id="appShell">
+<main>
+<section class="panel">
+  <div class="row"><div><b>الحساب الحالي</b><div id="signedInLabel" class="muted"></div></div><div style="text-align:left"><button id="logoutButton" class="del">تسجيل الخروج</button></div></div>
+  <div class="muted">هذه النسخة تسجل الدخول عبر Supabase. بيانات البيع في هذه المرحلة ما زالت محلية على هذا الجهاز؛ سنربط الجداول والمزامنة في المرحلة التالية.</div>
+</section>
 <section class="panel">
   <b>اتصال قاعدة البيانات</b>
-  <div class="muted">تم تسجيل الدخول. يمكنك اختبار قراءة ملف الصلاحيات. بيانات البيع الحالية ما زالت محلية في هذه المرحلة.</div>
   <p><button class="primary" id="testConnection">اختبار الاتصال بـ Supabase</button></p>
   <div id="connectionStatus" class="status">لم يتم اختبار الاتصال بعد.</div>
 </section>
@@ -71,54 +96,71 @@ td,th{text-align:right;padding:9px;border-bottom:1px solid var(--line)}th{backgr
 <div style="align-self:end"><button class="primary" id="addCustomer">إضافة الزبون</button></div></div><div id="customerList"></div></section>
 <section id="invoices" class="page"><h2>الفواتير</h2><div id="invoiceList"></div></section>
 <section id="dashboard" class="page"><h2>لوحة التحكم</h2><div id="stats" class="stats"></div><div class="panel"><h3>المخزون المنخفض (5 قطع أو أقل)</h3><div id="low"></div></div></section>
-</div>
 </main>
+</div>
+
 <script>
 'use strict';
 const SUPABASE_URL='https://rdcymfpilurbaviciclh.supabase.co';
 const SUPABASE_PUBLISHABLE_KEY='sb_publishable_UfkCbkX6wYAOnDIVIwzqBA_8-JYQ4iN';
+const SITE_URL='https://zidenedreamshopdz-max.github.io/IntelStock/';
 const supabaseClient=window.supabase.createClient(SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY);
-const KEY='intelstock_v1', $=id=>document.getElementById(id), fmt=n=>(Number(n)||0).toLocaleString('fr-DZ')+' دج',
-esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-async function showSignedIn(user){
-  const {data:profile,error}=await supabaseClient.from('profiles').select('id,full_name,role,active').eq('id',user.id).maybeSingle();
-  if(error) throw error;
-  if(!profile) throw new Error('لا يوجد ملف صلاحيات لهذا الحساب في profiles.');
-  if(profile.active!==true) throw new Error('هذا الحساب غير نشط. راجع المدير.');
-  $('signedInLabel').textContent='مرحباً '+(profile.full_name||user.email)+' — الدور: '+profile.role;
-  $('loginPanel').hidden=true;$('appShell').hidden=false;
-  $('loginStatus').textContent='تم تسجيل الدخول بنجاح.';
-  refresh();
+const $=id=>document.getElementById(id);
+function authMessage(message,type=''){const box=$('authStatus');box.className='status'+(type?' '+type:'');box.textContent=message}
+function showAuthView(view){$('loginView').hidden=view!=='login';$('forgotView').hidden=view!=='forgot';$('recoveryView').hidden=view!=='recovery'}
+function isRecoveryUrl(){return location.hash.includes('type=recovery')||new URLSearchParams(location.search).get('type')==='recovery'}
+function showApp(user,profile){$('authPanel').style.display='none';$('appShell').style.display='block';$('signedInLabel').textContent=(profile?.full_name||user.email)+' — '+(profile?.role||'دون دور محدد');}
+async function validateAndShow(user){
+  const {data,error}=await supabaseClient.from('profiles').select('full_name,role,active').eq('id',user.id).maybeSingle();
+  if(error)throw error;
+  if(!data)throw new Error('تم تسجيل الدخول، لكن لا يوجد ملف لهذا المستخدم في جدول profiles. اطلب من المدير إعداد الحساب.');
+  if(data.active===false)throw new Error('هذا الحساب غير نشط. راجع المدير.');
+  showApp(user,data);
 }
-$('loginButton').onclick=async()=>{
-  const email=$('loginEmail').value.trim(),password=$('loginPassword').value;
-  const box=$('loginStatus');
-  if(!email||!password){box.className='status err';box.textContent='أدخل البريد الإلكتروني وكلمة المرور.';return;}
-  $('loginButton').disabled=true;box.className='status';box.textContent='جارٍ تسجيل الدخول...';
-  try{
-    const {data,error}=await supabaseClient.auth.signInWithPassword({email,password});
-    if(error) throw error;
-    await showSignedIn(data.user);
-  }catch(e){
-    await supabaseClient.auth.signOut();box.className='status err';
-    box.textContent='تعذر تسجيل الدخول: '+(e.message||'تحقق من البريد وكلمة المرور وملف profiles.');
-  }finally{$('loginButton').disabled=false;}
+$('showForgot').onclick=()=>{showAuthView('forgot');$('forgotEmail').value=$('authEmail').value;authMessage('أدخل بريدك الإلكتروني لإرسال رابط الاسترجاع.')};
+$('backLogin1').onclick=()=>{showAuthView('login');authMessage('أدخل بيانات الدخول.')};
+$('sendReset').onclick=async()=>{
+  const email=$('forgotEmail').value.trim();if(!email)return authMessage('أدخل البريد الإلكتروني أولاً.','err');
+  $('sendReset').disabled=true;authMessage('جارٍ إرسال رابط الاسترجاع...');
+  try{const {error}=await supabaseClient.auth.resetPasswordForEmail(email,{redirectTo:SITE_URL});if(error)throw error;authMessage('تم طلب إرسال الرابط. افتح رسالة Supabase، ثم افتح الرابط من نفس الجهاز.','ok')}
+  catch(e){authMessage('تعذر إرسال الرابط: '+(e.message||'خطأ غير معروف'),'err')}
+  finally{$('sendReset').disabled=false}
 };
-$('logoutButton').onclick=async()=>{await supabaseClient.auth.signOut();$('appShell').hidden=true;$('loginPanel').hidden=false;$('loginPassword').value='';$('loginStatus').className='status';$('loginStatus').textContent='تم تسجيل الخروج.';};
+$('saveNewPassword').onclick=async()=>{
+  const p=$('newPassword').value,c=$('confirmPassword').value;
+  if(p.length<8)return authMessage('اجعل كلمة المرور 8 أحرف على الأقل.','err');
+  if(p!==c)return authMessage('كلمتا المرور غير متطابقتين.','err');
+  $('saveNewPassword').disabled=true;authMessage('جارٍ حفظ كلمة المرور...');
+  try{const {error}=await supabaseClient.auth.updateUser({password:p});if(error)throw error;await supabaseClient.auth.signOut();history.replaceState(null,'',location.pathname+location.search);showAuthView('login');authMessage('تم تغيير كلمة المرور. سجّل الدخول الآن بكلمة المرور الجديدة.','ok')}
+  catch(e){authMessage('تعذر تغيير كلمة المرور: '+(e.message||'خطأ غير معروف'),'err')}
+  finally{$('saveNewPassword').disabled=false}
+};
+$('loginButton').onclick=async()=>{
+  const email=$('authEmail').value.trim(),password=$('authPassword').value;
+  if(!email||!password)return authMessage('أدخل البريد الإلكتروني وكلمة المرور.','err');
+  $('loginButton').disabled=true;authMessage('جارٍ تسجيل الدخول...');
+  try{const {data,error}=await supabaseClient.auth.signInWithPassword({email,password});if(error)throw error;await validateAndShow(data.user)}
+  catch(e){authMessage('تعذر تسجيل الدخول: '+(e.message||'تحقق من البريد وكلمة المرور وصلاحية الحساب.'),'err')}
+  finally{$('loginButton').disabled=false}
+};
+$('logoutButton').onclick=async()=>{const {error}=await supabaseClient.auth.signOut();if(error)return alert('تعذر تسجيل الخروج: '+error.message);$('appShell').style.display='none';$('authPanel').style.display='block';$('authPassword').value='';showAuthView('login');authMessage('تم تسجيل الخروج.')};
 $('testConnection').onclick=async()=>{
   const box=$('connectionStatus');box.className='status';box.textContent='جارٍ اختبار الاتصال...';
-  try{
-    const {data:{user}}=await supabaseClient.auth.getUser();if(!user)throw new Error('انتهت جلسة الدخول. سجل الدخول مجدداً.');
-    const {data,error}=await supabaseClient.from('profiles').select('id,role,active').eq('id',user.id).single();
-    if(error)throw error;
-    box.className='status ok';box.textContent='نجح الاتصال وتأكدت قراءة ملف الصلاحيات. الدور: '+data.role;
-  }catch(e){box.className='status err';box.textContent='تعذر إكمال الاختبار: '+(e.message||'خطأ غير معروف');}
+  try{const {error}=await supabaseClient.from('profiles').select('id').limit(1);if(error)throw error;box.className='status ok';box.textContent='نجح الاتصال بخادم Supabase.'}
+  catch(e){box.className='status err';box.textContent='تعذر إكمال الاختبار: '+(e.message||'خطأ غير معروف')}
 };
-supabaseClient.auth.getSession().then(async({data,error})=>{
-  if(error||!data.session)return;
-  try{await showSignedIn(data.session.user);}catch(e){await supabaseClient.auth.signOut();$('loginStatus').className='status err';$('loginStatus').textContent='تعذر استعادة الجلسة: '+e.message;}
+supabaseClient.auth.onAuthStateChange((event,session)=>{
+  if(event==='PASSWORD_RECOVERY'){showAuthView('recovery');$('authPanel').style.display='block';$('appShell').style.display='none';authMessage('أدخل كلمة المرور الجديدة مرتين.')}
 });
+(async()=>{
+  if(isRecoveryUrl()){showAuthView('recovery');authMessage('تم فتح رابط الاسترجاع. أدخل كلمة المرور الجديدة.');return}
+  showAuthView('login');authMessage('جارٍ التحقق من جلسة الدخول...');
+  try{const {data,error}=await supabaseClient.auth.getSession();if(error)throw error;if(data.session){await validateAndShow(data.session.user)}else authMessage('أدخل بيانات الدخول.')}
+  catch(e){authMessage('تعذر التحقق من الحساب: '+(e.message||'خطأ غير معروف'),'err')}
+})();
 
+const KEY='intelstock_v1',fmt=n=>(Number(n)||0).toLocaleString('fr-DZ')+' دج',
+esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let db;try{db=JSON.parse(localStorage.getItem(KEY))||{products:[],customers:[],sales:[]}}catch(e){db={products:[],customers:[],sales:[]}}
 db.products||=[];db.customers||=[];db.sales||=[];let cart=[];
 function save(){try{localStorage.setItem(KEY,JSON.stringify(db));return true}catch(e){alert('تعذر الحفظ؛ جرّب صورة أصغر.');return false}}
