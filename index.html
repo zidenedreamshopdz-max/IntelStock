@@ -201,9 +201,14 @@ main{padding-bottom:100px}
 </div>
 </section>
 
+<section id="sellerSectorSelect" class="page">
+<h2>اختيار القطاع</h2>
+<p class="muted">اختر القطاع الذي ستعمل فيه الآن، ثم انتقل إلى قائمة زبائنه.</p>
+<div id="sellerSectorChoices" class="home-grid"></div>
+</section>
 <section id="customers" class="page">
 <h2>الزبائن</h2>
-<div class="panel row">
+<div id="customerFormPanel" class="panel row">
 <div><label>اسم الزبون *</label><input id="cname"></div>
 <div><label>الهاتف</label><input id="phone"></div>
 <div><label>العنوان</label><input id="address"></div>
@@ -327,7 +332,7 @@ const SUPABASE_URL='https://rdcymfpilurbaviciclh.supabase.co';
 const SUPABASE_ANON_KEY='sb_publishable_UfkCbkX6wYAOnDIVIwzqBA_8-JYQ4iN';
 const sb = window.supabase?.createClient(SUPABASE_URL,SUPABASE_ANON_KEY) || null;
 let cloudUser=null, cloudProfile=null, cloudReady=false;
-let driverProfiles=[], sectors=[], customerGps=null;
+let driverProfiles=[], sectors=[], customerGps=null, selectedSellerSectorId=sessionStorage.getItem('intelstock_seller_sector_id')||'';
 const cloudStatus=(message,good=false)=>{const el=$('supabaseStatus');if(el){el.textContent=message;el.style.color=good?'#16845b':'#b32d22';}};
 
 function getSellers(){try{let a=JSON.parse(localStorage.getItem(SELLERS_KEY));return Array.isArray(a)?a:[]}catch(e){return []}}
@@ -345,7 +350,7 @@ const homeMenus={
   ['invoices','🧾','الفواتير'],['dashboard','📊','لوحة التحكم'],['warehouse','📦','طلبات المخزن'],['delivery','🚚','التوصيل'],
   ['sellers','🧑‍💼','إدارة البائعين'],['warehouseUsers','👷','حسابات المخزن'],['drivers','🚚','إدارة السائقين'],['sectors','🗺️','القطاعات'],['cloud','☁️','الربط السحابي'],['account','⚙️','إعدادات الحساب']
  ],
- seller:[['sale','🛒','البيع']],
+ seller:[['sale','🛒','البيع'],['sellerSectorSelect','🗺️','القطاعات'],['customers','👥','الزبائن']],
  warehouse:[['warehouse','📦','تجهيز الطلبيات']],
  driver:[['delivery','🚚','الطلبيات والتوصيل']]
 };
@@ -473,6 +478,7 @@ function page(id,fromPop=false){
  if(id!=='home'&&!allowed.includes(id))id='home';
  if(id==='drivers'&&cloudReady)loadDrivers().then(()=>{renderDrivers();renderDriverAssignments();}).catch(e=>alert('تعذر تحميل السائقين: '+e.message));
  if(id==='sectors'&&cloudReady)loadSectors().then(renderSectors).catch(e=>alert('تعذر تحميل القطاعات: '+e.message));
+ if(id==='sellerSectorSelect')renderSellerSectorSelect();
  const current=document.querySelector('.page.on')?.id||'home';
  if(!fromPop && current!==id){
   try{history.pushState({intelstockPage:id},'', '#'+id);}catch(e){}
@@ -850,17 +856,50 @@ $('getCustomerLocation').onclick=()=>{
 $('addCustomer').onclick=async()=>{
  let name=$('cname').value.trim();if(!name)return alert('أدخل اسم الزبون');
  const customer={id:uuid(),name,phone:$('phone').value,address:$('address').value,latitude:customerGps?.latitude??null,longitude:customerGps?.longitude??null,sector_id:$('customerSector').value||null,assigned_seller_id:currentRole==='seller'?cloudUser?.id:null};
- db.customers.unshift(customer);
- if(!save()){db.customers.shift();return;}
  try{
-  const synced=await cloudSyncPromise;if(!synced)throw new Error(cloudSyncError?.message||'تعذرت المزامنة');
+  if(currentRole==='seller'&&cloudReady&&cloudUser){
+   const {data,error}=await sb.from('customers').insert({name:customer.name,phone:customer.phone||null,address:customer.address||null,assigned_seller_id:cloudUser.id,latitude:customer.latitude,longitude:customer.longitude,sector_id:customer.sector_id}).select('id,name,phone,address,assigned_seller_id,latitude,longitude,sector_id').single();
+   if(error)throw error;
+   Object.assign(customer,data);
+  }else{
+   db.customers.unshift(customer);
+   if(!save()){db.customers.shift();return;}
+   const synced=await cloudSyncPromise;if(!synced)throw new Error(cloudSyncError?.message||'تعذرت المزامنة');
+  }
+  db.customers=db.customers.filter(c=>String(c.id)!==String(customer.id));db.customers.unshift(customer);save();
   $('cname').value=$('phone').value=$('address').value='';customerGps=null;$('customerLocationStatus').textContent='لم يتم تحديد الموقع بعد';$('customerSector').value='';refresh();
-  alert('تم حفظ الزبون ومزامنة بياناته مع Supabase.');
- }catch(e){alert('تمت إضافة الزبون محلياً لكن لم نؤكد حفظه في Supabase: '+e.message);}
+  alert('تم حفظ الزبون ومزامنة بياناته مع Supabase.');if(currentRole==='seller'){customerOptions();$('saleCustomer').value=customer.id;page('sale');}
+ }catch(e){alert('تعذر حفظ الزبون في Supabase: '+e.message);}
 };
 function renderCustomers(){
- $('customerList').innerHTML=db.customers.length?'<div class="panel table"><table><tr><th>الاسم</th><th>الهاتف</th><th>العنوان</th><th>الموقع</th><th>القطاع</th><th></th></tr>'+ 
- db.customers.map(c=>`<tr><td>${esc(c.name)}</td><td>${esc(c.phone||'—')}</td><td>${esc(c.address||'—')}</td><td>${c.latitude!=null&&c.longitude!=null?`<a target="_blank" rel="noopener" href="https://www.google.com/maps?q=${c.latitude},${c.longitude}">📍 الخريطة</a>`:'—'}</td><td>${esc(sectors.find(x=>String(x.id)===String(c.sector_id))?.name||'—')}</td><td><button class="del" data-cdel="${c.id}">حذف</button></td></tr>`).join('')+
+ const canDelete=currentRole==='admin';
+ const form=$('customerFormPanel');
+ if(currentRole==='seller'){
+  if(form)form.style.display='none';
+  const sector=sectors.find(x=>String(x.id)===String(selectedSellerSectorId));
+  if(!sector){
+   $('customerList').innerHTML='<div class="panel"><p>اختر القطاع أولاً قبل اختيار الزبون.</p><button class="primary" type="button" id="goSellerSectors">اختيار القطاع</button></div>';
+   $('goSellerSectors').onclick=()=>page('sellerSectorSelect');
+   return;
+  }
+  const rows=db.customers.filter(c=>String(c.sector_id||'')===String(selectedSellerSectorId));
+  $('customerList').innerHTML=`<div class="panel"><b>القطاع الحالي: ${esc(sector.name)}</b><div class="actions"><button type="button" id="changeSellerSector">تغيير القطاع</button><button type="button" class="primary" id="showNewSellerCustomer">＋ إضافة زبون جديد</button></div></div>`+
+   (rows.length?'<div class="grid">'+rows.map(c=>`<button type="button" class="card" style="text-align:right;background:white" data-pick-customer="${esc(c.id)}"><b>👤 ${esc(c.name)}</b><div class="muted">${esc(c.phone||'')}</div><div class="muted">${esc(c.address||'')}</div><div class="muted">اختيار هذا الزبون ←</div></button>`).join('')+'</div>':'<div class="empty">لا يوجد زبائن مسجلون في هذا القطاع بعد.</div>');
+  $('changeSellerSector').onclick=()=>page('sellerSectorSelect');
+  $('showNewSellerCustomer').onclick=()=>{
+   if(form){form.style.display='grid';$('customerSector').value=selectedSellerSectorId;}
+   $('cname').focus();
+  };
+  $('customerList').querySelectorAll('[data-pick-customer]').forEach(b=>b.onclick=()=>{
+   const id=b.dataset.pickCustomer;
+   if(!$('saleCustomer').querySelector(`option[value="${CSS.escape(id)}"]`)){customerOptions();}
+   $('saleCustomer').value=id;renderSale();page('sale');
+  });
+  return;
+ }
+ if(form)form.style.display='grid';
+ $('customerList').innerHTML=db.customers.length?'<div class="panel table"><table><tr><th>الاسم</th><th>الهاتف</th><th>العنوان</th><th>الموقع</th><th>القطاع</th>'+(canDelete?'<th></th>':'')+'</tr>'+
+ db.customers.map(c=>`<tr><td>${esc(c.name)}</td><td>${esc(c.phone||'—')}</td><td>${esc(c.address||'—')}</td><td>${c.latitude!=null&&c.longitude!=null?`<a target="_blank" rel="noopener" href="https://www.google.com/maps?q=${c.latitude},${c.longitude}">📍 الخريطة</a>`:'—'}</td><td>${esc(sectors.find(x=>String(x.id)===String(c.sector_id))?.name||'—')}</td>${canDelete?`<td><button class="del" data-cdel="${c.id}">حذف</button></td>`:''}</tr>`).join('')+
  '</table></div>':'<div class="empty">لا يوجد زبائن</div>';
 }
 $('customerList').onclick=e=>{
@@ -912,6 +951,7 @@ function renderDash(){
 }
 function refresh(){
  if($('homeGrid') && $('appShell').style.display==='block')renderHome();
+ if($('sellerSectorSelect')?.classList.contains('on'))renderSellerSectorSelect();
  customerOptions();renderSale();renderProducts();renderInventory();renderStockHistory();renderCustomers();renderInvoices();renderDash();renderSellers();renderWarehouseUsers();renderWarehouseOrders();renderDeliveryOrders();renderCustomerSectorOptions();if(currentRole==='admin'){renderDrivers();renderDriverAssignments();renderSectors();}
 }
 
@@ -956,6 +996,8 @@ async function loadCloudData(){
 }
 async function syncCloudData(){
  if(!cloudReady||!cloudUser)return;
+ // Seller sessions never bulk-write products, inventory, or customer records.
+ if(currentRole==='seller')return;
  const {productMap,customerMap}=ensureUuidIds();
  const products=db.products.map(p=>({id:p.id,name:p.name,barcode:p.barcode||null,pieces_per_carton:Number(p.units)||1,retail_price:Number(p.retail)||0,wholesale_price:Number(p.wholesale)||0,image_url:p.image||null,active:true}));
  if(products.length){const {error}=await sb.from('products').upsert(products);if(error)throw new Error('جدول products: '+error.message+' ['+(error.code||'')+']');}
@@ -995,6 +1037,15 @@ $('driverAssignments')?.addEventListener('click',async e=>{
 async function loadSectors(){
  const {data,error}=await sb.from('sectors').select('id,name,active').order('name');if(error)throw error;sectors=(data||[]).filter(x=>x.active!==false);
 }
+function renderSellerSectorSelect(){
+ const el=$('sellerSectorChoices');if(!el)return;
+ el.innerHTML=sectors.length?sectors.map(x=>`<button type="button" class="home-tile" data-seller-sector="${esc(x.id)}"><span class="tile-icon">🗺️</span><span>${esc(x.name)}</span></button>`).join(''):'<div class="empty">لا توجد قطاعات نشطة. اطلب من المدير إضافة القطاعات أولاً.</div>';
+ el.querySelectorAll('[data-seller-sector]').forEach(b=>b.onclick=()=>{
+  selectedSellerSectorId=b.dataset.sellerSector;
+  sessionStorage.setItem('intelstock_seller_sector_id',selectedSellerSectorId);
+  page('customers');
+ });
+}
 function renderSectors(){
  const el=$('sectorList');if(!el)return;
  el.innerHTML=sectors.length?'<div class="table"><table><tr><th>القطاع</th><th>الإجراء</th></tr>'+sectors.map(x=>`<tr><td>${esc(x.name)}</td><td><button class="del" data-delete-sector="${x.id}">تعطيل</button></td></tr>`).join('')+'</table></div>':'<div class="empty">لا توجد قطاعات بعد.</div>';
@@ -1002,7 +1053,7 @@ function renderSectors(){
 }
 function renderCustomerSectorOptions(){
  const el=$('customerSector');if(!el)return;const old=el.value;
- el.innerHTML='<option value="">بدون قطاع</option>'+sectors.map(x=>`<option value="${x.id}">${esc(x.name)}</option>`).join('');if(sectors.some(x=>String(x.id)===old))el.value=old;
+ el.innerHTML='<option value="">بدون قطاع</option>'+sectors.map(x=>`<option value="${x.id}">${esc(x.name)}</option>`).join('');if(sectors.some(x=>String(x.id)===old))el.value=old;else if(currentRole==='seller'&&sectors.some(x=>String(x.id)===String(selectedSellerSectorId)))el.value=selectedSellerSectorId;
 }
 $('addSector')?.addEventListener('click',async()=>{
  const name=$('sectorName').value.trim();if(!name)return alert('أدخل اسم القطاع.');if(!cloudReady||currentRole!=='admin')return alert('يجب الدخول بحساب المدير والاتصال بالسحابة.');
