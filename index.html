@@ -1719,6 +1719,7 @@ function ensureUuidIds(){
  return {productMap,customerMap};
 }
 async function loadCloudData(){
+ const companyFilter=currentCompanyId;
  cloudStatus('جارٍ تحميل المنتجات والزبائن والمخزون والطلبات من Supabase...');
  const [productsRes,customersRes,inventoryRes,ordersRes,paymentsRes,suppliersRes,purchaseRes,supplierPaymentsRes,categoriesRes,brandsRes,returnsRes,returnItemsRes,damageRes]=await Promise.all([
   sb.from('products').select('id,name,barcode,pieces_per_carton,retail_price,wholesale_price,image_url,active,category_id,brand_id').eq('company_id',companyFilter).eq('active',true),
