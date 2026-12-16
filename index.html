@@ -528,6 +528,7 @@ if('serviceWorker' in navigator && location.protocol!=='file:'){
 
 <script>
 'use strict';
+ let currentCompanyId=null;
 // Arabic/French language foundation. Arabic is the default; preference is saved locally.
 const INTEL_LANG_KEY='intelstock_language';
 let intelLanguage='ar';try{intelLanguage=localStorage.getItem(INTEL_LANG_KEY)==='fr'?'fr':'ar';}catch(_){}
@@ -710,7 +711,7 @@ async function tryOfflineLogin(email,pin){
  sessionStorage.setItem('intelstock_logged_in','1');sessionStorage.setItem('intelstock_role',currentRole);sessionStorage.setItem('intelstock_seller_id',saved.userId);
  showApp(currentRole,currentSeller);cloudStatus('وضع دون إنترنت: البيانات والطلبيات تحفظ على هذا الهاتف وتنتظر المزامنة عند عودة الاتصال.');
 }
-let currentCompanyId=null; 
+ 
 $('loginForm').addEventListener('submit',async e=>{
  e.preventDefault();
  const email=$('loginUser').value.trim(), password=$('loginPass').value;
