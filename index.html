@@ -994,34 +994,44 @@ document.addEventListener('click',async e=>{
  }catch(err){alert('تعذر تسجيل التسليم: '+err.message+'\nقد تحتاج صلاحية تحديث محدودة للسائق في Supabase.');b.disabled=false;}
 });
 
+
 function renderWarehouseOrders(){
  const term=($('warehouseProductSearch')?.value||'').trim().toLowerCase();
  const pending=db.sales.filter(s=>s.status==='pending'&&(!term||(s.items||[]).some(x=>{
   const p=db.products.find(p=>String(p.id)===String(x.id));
   return (String(x.name||'')+' '+String(p?.barcode||'')).toLowerCase().includes(term);
  })));
- $('warehouseOrders').innerHTML=pending.length?pending.map(s=>`<div class="panel"><div><b>طلبية #${s.id}</b> · ${esc(s.date||'')}<br>الزبون: ${esc(s.customer)} · ${esc(s.tier||'')} · <b>${fmt(s.total)}</b></div><div style="margin-top:10px">${(s.items||[]).map(x=>`<div>${esc(x.name)} — ${x.qty} ${x.unit==='carton'?'كرتونة':'قطعة'} (${x.pieces} قطعة)</div>`).join('')}</div><div class="actions"><button type="button" data-print-warehouse="${esc(s.id)}">🖨️ طباعة وثيقة التجهيز</button><button class="primary" data-prepare-order="${s.id}">تأكيد تجهيز الطلبية وخصم المخزون</button></div></div>`).join(''):'<div class="empty">لا توجد طلبيات تحتوي على هذا المنتج</div>';
+
+ $('warehouseOrders').innerHTML=pending.length?pending.map(s=>{
+  const lines=(s.items||[]).map((x,i)=>{
+   const p=db.products.find(p=>String(p.id)===String(x.id));
+   const units=Math.max(1,Number(p?.units)||1);
+   const pieces=Number(x.pieces??x.qty)||0;
+   let quantity;
+
+   if(s.tier==='جملة'){
+    const cartons=x.qtyCartons!=null?Number(x.qtyCartons):Math.floor(pieces/units);
+    const loose=x.qtyPieces!=null?Number(x.qtyPieces):pieces%units;
+    quantity=`${cartons} كرتونة + ${loose} قطعة`;
+   }else{
+    quantity=`${pieces} قطعة`;
+   }
+
+   return `<div style="padding:6px 0;border-bottom:1px solid #ddd"><b>${i+1}.</b> ${esc(x.name)} — ${quantity}</div>`;
+  }).join('');
+
+  return `<div class="panel">
+   <div><b>طلبية #${esc(s.id)}</b> · ${esc(s.date||'')}
+   <br>الزبون: ${esc(s.customer)} · ${esc(s.tier||'')} · <b>${fmt(s.total)}</b></div>
+   <div style="margin-top:10px">${lines}</div>
+   <div class="actions">
+    <button type="button" data-print-warehouse="${esc(s.id)}">🖨️ طباعة وثيقة التجهيز</button>
+    <button class="primary" data-prepare-order="${esc(s.id)}">تأكيد تجهيز الطلبية وخصم المخزون</button>
+   </div>
+  </div>`;
+ }).join(''):'<div class="empty">لا توجد طلبيات تحتوي على هذا المنتج</div>';
 }
-$('warehouseProductSearch').oninput=renderWarehouseOrders;
-$('warehouseOrders').onclick=async e=>{
- const printBtn=e.target.closest('[data-print-warehouse]');
- if(printBtn){const order=db.sales.find(x=>String(x.id)===String(printBtn.dataset.printWarehouse));if(!order)return;const customer=db.customers.find(c=>String(c.id)===String(order.customerId));const rows=(order.items||[]).map((x,i)=>`<tr><td>${i+1}</td><td>${esc(x.name)}</td><td>${x.qty}</td><td>${x.unit==='carton'?'كرتونة':'قطعة'}</td><td>${x.pieces||x.qty}</td></tr>`).join('');printIntelDocument('وثيقة تجهيز الطلبية',`<div class="panel"><p><b>رقم الطلبية:</b> ${esc(order.id)}</p><p><b>الزبون:</b> ${esc(customer?.name||order.customer||'—')}</p><p><b>التاريخ:</b> ${esc(order.date||'—')}</p><p><b>نوع البيع:</b> ${esc(order.tier||'—')}</p></div><table><thead><tr><th>#</th><th>المنتج</th><th>الكمية</th><th>الوحدة</th><th>ما يعادل قطع</th></tr></thead><tbody>${rows}</tbody></table><h3>المجموع: ${fmt(order.total)}</h3>`);return;}
- const b=e.target.closest('[data-prepare-order]');if(!b)return;
- const order=db.sales.find(x=>String(x.id)===b.dataset.prepareOrder&&x.status==='pending');if(!order)return alert('هذه الطلبية لم تعد بانتظار التجهيز.');
- for(const item of order.items||[]){const product=db.products.find(p=>String(p.id)===String(item.id));if(!product||Number(product.stock)<Number(item.pieces))return alert('المخزون غير كافٍ لتجهيز المنتج: '+item.name+'، لم يتم خصم أي كمية.');}
- if(!confirm('هل تؤكد تجهيز الطلبية رقم '+order.id+'؟ سيتم خصم الكميات من المخزون.'))return;
- const changes=[];
- for(const item of order.items||[]){const product=db.products.find(p=>String(p.id)===String(item.id));const before=Number(product.stock)||0;product.stock=before-Number(item.pieces);changes.push({productId:product.id,productName:product.name,type:'remove',qty:Number(item.pieces),before,after:product.stock,reason:'تجهيز الطلبية رقم '+order.id,date:new Date().toLocaleString('ar-DZ')});}
- const oldStatus=order.status;order.status='prepared';order.preparedAt=new Date().toLocaleString('ar-DZ');order.preparedBy=currentSeller?.name||currentSeller?.username||'مسؤول المخزن';db.stockMoves.unshift(...changes);
- if(save()){
-  if(cloudReady){
-   try{
-    for(const c of changes){
-     const {error:invError}=await sb.from('inventory').upsert({product_id:c.productId,stock_pieces:c.after,updated_at:new Date().toISOString()});
-     if(invError)throw invError;
-     const {error:moveError}=await sb.from('stock_movements').insert({product_id:c.productId,order_id:order.id,change_pieces:-c.qty,reason:c.reason,created_by:cloudUser.id});
-     if(moveError)throw moveError;
-    }
+
     const {error:orderError}=await sb.from('orders').update({status:'ready'}).eq('id',order.id);
     if(orderError)throw orderError;
    }catch(err){cloudStatus('تم تحديث الشاشة لكن تعذرت مزامنة التجهيز مع السحابة: '+err.message);alert('تعذر إكمال مزامنة التجهيز: '+err.message);return;}
