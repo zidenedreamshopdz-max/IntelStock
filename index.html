@@ -1449,7 +1449,7 @@ $('checkout').onclick=async()=>{
  let total=items.reduce((n,x)=>n+x.sum,0);
  let invoice={id:uuid(),customerId:c.id,date:new Date().toLocaleString('ar-DZ'),customer:c.name,tier:tier==='wholesale'?'جملة':'تجزئة',items,total,status:'pending',createdBy:currentSeller?.name||currentSeller?.username||'المدير',syncPending:true};
  const queued=loadPendingOrders();
- const queueRecord={order:{id:invoice.id,customer_id:c.id,seller_id:cloudUser?.id||currentSeller?.id||null,sale_type:tier==='wholesale'?'wholesale':'retail',status:'new',total:total},items:items.map(x=>({id:x.orderItemId,order_id:invoice.id,product_id:x.id,product_name:x.name,quantity:x.qty,unit_type:x.unit,unit_price:x.price,line_total:x.sum})),sellerId:cloudUser?.id||currentSeller?.id||null,createdAt:new Date().toISOString()};
+ const queueRecord={order:{id:invoice.id,company_id:currentCompanyId,customer_id:c.id,seller_id:cloudUser?.id||currentSeller?.id||null,sale_type:tier==='wholesale'?'wholesale':'retail',status:'new',total:total},items:items.map(x=>({id:x.orderItemId,company_id:currentCompanyId,order_id:invoice.id,product_id:x.id,product_name:x.name,quantity:x.qty,unit_type:x.unit,unit_price:x.price,line_total:x.sum})),sellerId:cloudUser?.id||currentSeller?.id||null,createdAt:new Date().toISOString()};
  if(!queueRecord.sellerId)return alert('تعذر تحديد حساب البائع. سجّل الدخول مجدداً قبل حفظ الطلبية.');
  queued.push(queueRecord);
  if(!savePendingOrders(queued))return alert('تعذر حفظ الطلبية في قائمة الانتظار على هذا الجهاز. لا تغلق الصفحة وحاول مجدداً.');
